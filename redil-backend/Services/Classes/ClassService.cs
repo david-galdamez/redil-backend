@@ -168,7 +168,7 @@ namespace redil_backend.Services.Classes
             while(!saved)
             {
                 classModel.AttendanceToken = AttendanceTokenGenerator.Generate();
-                classModel.ExpiresAt = DateTime.UtcNow.AddHours(1);
+                classModel.ExpiresAt = DateTime.UtcNow.AddHours(2);
 
                 try
                 {
