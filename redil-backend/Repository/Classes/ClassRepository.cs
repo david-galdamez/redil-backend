@@ -29,6 +29,18 @@ namespace redil_backend.Repository.Classes
         public async Task<Class?> GetById(int classId) =>
             await _context.Classes.FirstOrDefaultAsync(c => c.Id == classId);
 
+        public async Task<int?> GetRedilId(int classId) =>
+            await _context.Classes
+                .Where(c => c.Id == classId)
+                .Select(c => (int?)c.RedilId)
+                .FirstOrDefaultAsync();
+
+        public async Task<int?> GetRedilId(string attendanceToken) =>
+            await _context.Classes
+                .Where(c => c.AttendanceToken != null && c.AttendanceToken.Equals(attendanceToken))
+                .Select(c => (int?)c.RedilId)
+                .FirstOrDefaultAsync();
+
         public async Task<PaginatedResponse<ClassListDto>> GetClasses(int redilId, int page)
         {
             var query = _context.Classes

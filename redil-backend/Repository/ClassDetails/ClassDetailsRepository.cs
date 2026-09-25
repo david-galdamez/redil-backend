@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using redil_backend.Dtos;
+using redil_backend.Dtos.Classes;
 using redil_backend.Dtos.Redil;
 using redil_backend.Models;
 
@@ -25,6 +27,16 @@ namespace redil_backend.Repository.ClassDetails
                 .Where(cd => cd.ClassId == classId)
                 .Select(cd => cd.Student.Phone ?? "")
                 .ToListAsync();
+
+        public async Task<HashSet<int>> GetStudentIdsByClassId(int classId)
+        {
+            var studentIds = await _context.ClassDetails
+                .Where(cd => cd.ClassId == classId)
+                .Select(cd => cd.StudentId)
+                .ToListAsync();
+
+            return studentIds.ToHashSet();
+        }
 
         public async Task<PaginatedResponse<RedilClassStatDto>> GetClassStatsPaged(
             int? redilId, DateTime fromDate, DateTime toDate, int? groupId, string? search, int page, int pageSize)
@@ -61,6 +73,46 @@ namespace redil_backend.Repository.ClassDetails
             _context.ClassDetails.Attach(classDetails);
             _context.Entry(classDetails).State = EntityState.Modified;
         }
+
+        public async Task<PaginatedResponse<ClassStudentDto>> GetStudentsByClassId(int classId, int page, string search)
+        {
+            var query = _context.ClassDetails
+                .Where(cd => cd.ClassId == classId);
+
+            if (!search.IsNullOrEmpty())
+            {
+                query = query.Where(cd => cd.Student.Name.ToLower().Contains(search.ToLower()));
+            }
+
+            query = query.OrderBy(cd => cd.Student.Name);
+
+            var pageSize = 10;
+            var totalRecords = await query.CountAsync();
+            var totalPages = (int)Math.Ceiling(totalRecords / (double)pageSize);
+            var recordsToSkip = (page - 1) * pageSize;
+
+            var data = await query
+                .Skip(recordsToSkip)
+                .Take(pageSize)
+                .Select(c => new ClassStudentDto(
+                    c.StudentId,
+                    c.Student.Name,
+                    c.Student.Group.Name,
+                    c.Student.Phone!,
+                    c.Student.IsServer,
+                    c.Attendance))
+                .ToListAsync();
+
+            return new PaginatedResponse<ClassStudentDto>
+            {
+                Data = data,
+                TotalRecords = totalRecords,
+                PageSize = pageSize,
+                CurrentPage = page,
+                TotalPages = totalPages
+            };
+        }
+
 
         // --- private helpers ---
 
