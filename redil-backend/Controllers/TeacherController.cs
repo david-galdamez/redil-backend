@@ -11,6 +11,7 @@ using redil_backend.Dtos.Teacher;
 using redil_backend.Services;
 using redil_backend.Services.Classes;
 using redil_backend.Services.Groups;
+using redil_backend.Services.Redil;
 using redil_backend.Services.Teacher;
 
 namespace redil_backend.Controllers
@@ -27,9 +28,11 @@ namespace redil_backend.Controllers
         private IClassService<ServiceResult<ClassDto>, RegisterClassDto> _classService;
         private IValidator<ClassStatsRequestDto> _classStatsRequestValidator;
         private IGroupService<ServiceResult<int>> _groupService;
+        private IRedilService<ServiceResult<RedilDto>, RegisterRedilDto> _redilService;
         private CurrentUserService _currentUserService;
 
         public TeacherController(
+            IRedilService<ServiceResult<RedilDto>, RegisterRedilDto> redilService,
             IValidator<RegisterTeacherDto> registerTeacherValidator, 
             ITeacherService<ServiceResult<TeacherDto>, RegisterTeacherDto, UpdateTeacherDto> teacherService,
             IValidator<UpdateTeacherDto> updateTeacherValidator,
@@ -39,6 +42,7 @@ namespace redil_backend.Controllers
             IGroupService<ServiceResult<int>> groupService,
             CurrentUserService currentUserService)
         {
+            _redilService = redilService;
             _registerTeacherValidator = registerTeacherValidator;
             _teacherService = teacherService;
             _updateTeacherValidator = updateTeacherValidator;
@@ -208,6 +212,66 @@ namespace redil_backend.Controllers
             }
 
             return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "estadisticas.xlsx");
+        }
+        
+        [Authorize]
+        [HttpPost("redil/stats/export/pdf")]
+        public async Task<IActionResult> ExportRedilStatsPdf([FromBody] ClassStatsRequestDto classStatsRequest)
+        {
+            var validationResult = await _classStatsRequestValidator.ValidateAsync(classStatsRequest);
+            if (!validationResult.IsValid)
+            {
+                return BadRequest(new ApiResponse<object>
+                {
+                    Success = false,
+                    Message = "Errores de validacion.",
+                    Errors = validationResult.Errors.Select(e => new ApiError
+                    {
+                        Field = e.PropertyName,
+                        Message = e.ErrorMessage
+                    }).ToList()
+                });
+            }
+
+            string? redilName = null;
+            var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
+            if (!redilId.HasValue)
+            {
+                return Unauthorized(new ApiResponse<object>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para exportar estas estadisticas."
+                });
+            }
+            var redilResult = await _redilService.GetRedilById(redilId.Value);
+            redilName = redilResult.Data?.Name;
+
+            string? groupName = null;
+            if (classStatsRequest.GroupId.HasValue)
+            {
+                var validGroup = await _groupService.ValidateGroup(classStatsRequest.GroupId.Value);
+                if (!validGroup.Success || !validGroup.Data)
+                {
+                    return BadRequest(new ApiResponse<object>
+                    {
+                        Success = false,
+                        Message = "Id del grupo no existe."
+                    });
+                }
+                var groupsResult = await _groupService.GetAllGroups();
+                groupName = groupsResult.Data?.FirstOrDefault(g => g.Id == classStatsRequest.GroupId.Value)?.Name;
+            }
+
+            var filters = new StatsExportFiltersDto(
+                classStatsRequest.FromDate,
+                classStatsRequest.ToDate,
+                redilName,
+                groupName,
+                classStatsRequest.Search);
+
+            var bytes = await _classService.GetRedilStatsPdfExport(classStatsRequest.RedilId, classStatsRequest, filters);
+
+            return File(bytes, "application/pdf", "estadisticas.pdf");
         }
 
         [Authorize(Roles = nameof(UserRole.Admin))]

@@ -14,6 +14,7 @@ using ClosedXML.Excel;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using redil_backend.Dtos.Student;
 
 namespace redil_backend.Services.Classes
 {
@@ -49,22 +50,32 @@ namespace redil_backend.Services.Classes
             return await _classRepository.Exists(attendanceToken);
         }
 
+        public async Task<int?> GetClassRedilId(int classId)
+        {
+            return await _classRepository.GetRedilId(classId);
+        }
+
+        public async Task<int?> GetClassRedilId(string attendanceToken)
+        {
+            return await _classRepository.GetRedilId(attendanceToken);
+        }
+
         public async Task<ServiceResult<AssistStatusDto>> GetAssistStatus(string attendanceToken)
         {
             var validAssist = await ValidateAssistToken(attendanceToken);
-            if(!validAssist)
+            if (!validAssist)
             {
                 return ServiceResult<AssistStatusDto>.Fail("Token de asistencia inválido o expirado.");
             }
 
             var classModel = await _classRepository.GetByAttendanceToken(attendanceToken);
-            if(classModel == null)
+            if (classModel == null)
             {
                 return ServiceResult<AssistStatusDto>.Fail("Clase no encontrada.");
             }
 
             var redil = await _redilRepository.GetRedilById(classModel.RedilId);
-            if(redil == null)
+            if (redil == null)
             {
                 return ServiceResult<AssistStatusDto>.Fail("Redil no encontrado.");
             }
@@ -79,12 +90,20 @@ namespace redil_backend.Services.Classes
         {
             var classDetail = await _classRepository.GetById(classId);
 
-            if(classDetail == null)
+            if (classDetail == null)
             {
                 return ServiceResult<ClassDetailsDto>.Fail("Clase no encontrada.");
             }
 
             return ServiceResult<ClassDetailsDto>.Ok(classDetail.ToClassDetailsDto());
+        }
+
+        public async Task<ServiceResult<PaginatedResponse<ClassStudentDto>>> GetClassStudents(int classId, int page, string search)
+        {
+
+            var students = await _classDetailsRepository.GetStudentsByClassId(classId, page, search);
+
+            return ServiceResult<PaginatedResponse<ClassStudentDto>>.Ok(students);
         }
 
         public async Task<ServiceResult<PaginatedResponse<ClassListDto>>> GetClasses(int redilId, int page)
@@ -153,61 +172,74 @@ namespace redil_backend.Services.Classes
         public async Task<ServiceResult<string>> PassAssist(int classId)
         {
             var classModel = await _classRepository.GetById(classId);
-            if(classModel == null)
+            if (classModel == null)
             {
                 return ServiceResult<string>.Fail("Clase no encontrada.");
             }
 
             // Si se intenta generar otro token, se reutiliza el token existente si no ha expirado
-            if(classModel.AttendanceToken != null && classModel.ExpiresAt > DateTime.UtcNow)
+            if (classModel.AttendanceToken != null && classModel.ExpiresAt > DateTime.UtcNow)
             {
                 return ServiceResult<string>.Ok(classModel.AttendanceToken);
             }
 
-            bool saved = false;
-            while(!saved)
+            // Se registran como ausentes los alumnos activos del redil que aún no tienen registro en la clase.
+            // Se guardan junto con el token en el mismo Save para que no quede un token sin sus registros.
+            var existingIds = await _classDetailsRepository.GetStudentIdsByClassId(classModel.Id);
+            var students = await _studentRedilRepository.GetStudents(classModel.RedilId);
+            foreach (var student in students.Where(s => !existingIds.Contains(s.StudentId)))
+            {
+                await _classDetailsRepository.Add(new ClassDetail
+                {
+                    ClassId = classModel.Id,
+                    StudentId = student.StudentId,
+                    Attendance = false
+                });
+            }
+
+            const int maxAttempts = 5;
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 classModel.AttendanceToken = AttendanceTokenGenerator.Generate();
-                classModel.ExpiresAt = DateTime.UtcNow.AddHours(1);
+                classModel.ExpiresAt = DateTime.UtcNow.AddHours(2);
 
                 try
                 {
                     await _classRepository.Update(classModel);
                     await _classRepository.Save();
-                    saved = true;
+                    return ServiceResult<string>.Ok(classModel.AttendanceToken);
                 }
                 catch (DbUpdateException)
                 {
                     // Si hay una colisión de token, generamos uno nuevo y lo intentamos de nuevo
-                    continue;
                 }
             }
 
-            return ServiceResult<string>.Ok(classModel.AttendanceToken!);
+            return ServiceResult<string>.Fail("No se pudo iniciar la asistencia, intenta de nuevo.");
         }
 
         public async Task<ServiceResult<ClassDto>> RegisterAssist(string attendanceToken, RegisterAttendanceDto registerAttendanceDto)
         {
             var validAssist = await ValidateAssistToken(attendanceToken);
-            if(!validAssist)
+            if (!validAssist)
             {
                 return ServiceResult<ClassDto>.Fail("Token de asistencia expirado.");
             }
 
             var classModel = await _classRepository.GetByAttendanceToken(attendanceToken);
-            if(classModel == null)
+            if (classModel == null)
             {
                 return ServiceResult<ClassDto>.Fail("Clase no encontrada.");
             }
 
             var studentModel = await _studentRepository.GetStudentByPhone(registerAttendanceDto.Phone, classModel.RedilId);
-            if(studentModel == null)
+            if (studentModel == null)
             {
                 return ServiceResult<ClassDto>.Fail("Número de teléfono no registrado en el redil.");
             }
 
             var classDetail = await _classDetailsRepository.GetClassDetail(classModel.Id, studentModel.Id);
-            if(classDetail == null)
+            if (classDetail == null)
             {
                 return ServiceResult<ClassDto>.Fail("El estudiante no está inscrito en esta clase.");
             }
@@ -231,19 +263,6 @@ namespace redil_backend.Services.Classes
 
             await _classRepository.Add(classModel);
             await _classRepository.Save();
-
-            var students = await _studentRedilRepository.GetStudents(redilId);
-            foreach(var student in students)
-            {
-                await _classDetailsRepository.Add(new ClassDetail
-                {
-                    ClassId = classModel.Id,
-                    StudentId = student.StudentId,
-                    Attendance = false
-                });
-            }
-
-            await _classDetailsRepository.Save();
 
             var classDto = classModel.ToClassDto();
             return ServiceResult<ClassDto>.Ok(classDto);
@@ -280,7 +299,7 @@ namespace redil_backend.Services.Classes
         public async Task<bool> AssistTokenExists(string attendanceToken)
         {
             var classModel = await _classRepository.GetByAttendanceToken(attendanceToken);
-            if(classModel == null)
+            if (classModel == null)
             {
                 return false;
             }
@@ -291,7 +310,7 @@ namespace redil_backend.Services.Classes
         public async Task<bool> ValidateAssistToken(string attendanceToken)
         {
             var classModel = await _classRepository.GetByAttendanceToken(attendanceToken);
-            if(classModel == null)
+            if (classModel == null)
             {
                 return false;
             }

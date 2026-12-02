@@ -7,6 +7,7 @@ using redil_backend.Domain.Enums;
 using redil_backend.Dtos;
 using redil_backend.Dtos.Classes;
 using redil_backend.Dtos.Responses;
+using redil_backend.Dtos.Student;
 using redil_backend.Services;
 using redil_backend.Services.Classes;
 
@@ -23,10 +24,9 @@ namespace redil_backend.Controllers
         private CurrentUserService _currentUserService;
 
         public ClassController(
-            IValidator<RegisterClassDto> registerClassValidator, 
+            IValidator<RegisterClassDto> registerClassValidator,
             IValidator<RegisterAttendanceDto> registerAttendanceValidator,
             IClassService<ServiceResult<ClassDto>, RegisterClassDto> classService,
-            IValidator<ClassStatsRequestDto> classStatsRequestValidator,
             CurrentUserService currentUserService)
         {
             _registerClassValidator = registerClassValidator;
@@ -36,15 +36,15 @@ namespace redil_backend.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<ApiResponse<PaginatedResponse<ClassListDto>>>> GetClasses([FromQuery]int page)
+        public async Task<ActionResult<ApiResponse<PaginatedResponse<ClassListDto>>>> GetClasses([FromQuery] int page)
         {
-            if(page < 1)
+            if (page < 1)
             {
                 page = 1;
             }
 
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
-            if(redilId == null)
+            if (redilId == null)
             {
                 return Unauthorized(new ApiResponse<PaginatedResponse<ClassListDto>>
                 {
@@ -54,7 +54,7 @@ namespace redil_backend.Controllers
             }
 
             var classesResult = await _classService.GetClasses(redilId.Value, page);
-            if(!classesResult.Success || classesResult.Data == null)
+            if (!classesResult.Success || classesResult.Data == null)
             {
                 return BadRequest(new ApiResponse<PaginatedResponse<ClassListDto>>
                 {
@@ -71,9 +71,9 @@ namespace redil_backend.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<ApiResponse<ClassDetailsDto>>> GetClassDetail([FromRoute]int id)
+        public async Task<ActionResult<ApiResponse<ClassDetailsDto>>> GetClassDetail([FromRoute] int id)
         {
-            if(id == 0)
+            if (id == 0)
             {
                 return BadRequest(new ApiResponse<ClassDetailsDto>
                 {
@@ -83,7 +83,7 @@ namespace redil_backend.Controllers
             }
 
             var classExists = await _classService.ClassExists(id);
-            if(!classExists)
+            if (!classExists)
             {
                 return NotFound(new ApiResponse<ClassDetailsDto>
                 {
@@ -92,8 +92,17 @@ namespace redil_backend.Controllers
                 });
             }
 
+            if (!await CanAccessClass(await _classService.GetClassRedilId(id)))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<ClassDetailsDto>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para acceder a esta clase."
+                });
+            }
+
             var classResult = await _classService.GetClassDetail(id);
-            if(!classResult.Success || classResult.Data == null)
+            if (!classResult.Success || classResult.Data == null)
             {
                 return BadRequest(new ApiResponse<ClassDetailsDto>
                 {
@@ -109,11 +118,70 @@ namespace redil_backend.Controllers
             });
         }
 
+        [HttpGet("{id}/students")]
+        public async Task<ActionResult<ApiResponse<PaginatedResponse<ClassStudentDto>>>> GetClassStudents([FromRoute] int id, [FromQuery] int page, [FromQuery] string? search)
+        {
+            if (id == 0)
+            {
+                return BadRequest(new ApiResponse<PaginatedResponse<ClassStudentDto>>
+                {
+                    Success = false,
+                    Message = "El id de la clase es invalido."
+                });
+            }
+
+            var classExists = await _classService.ClassExists(id);
+            if (!classExists)
+            {
+                return NotFound(new ApiResponse<PaginatedResponse<ClassStudentDto>>
+                {
+                    Success = false,
+                    Message = "La clase no existe."
+                });
+            }
+
+            if (!await CanAccessClass(await _classService.GetClassRedilId(id)))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<PaginatedResponse<ClassStudentDto>>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para acceder a esta clase."
+                });
+            }
+
+            if (page < 1)
+            {
+                page = 1;
+            }
+
+            if (search == null)
+            {
+                search = string.Empty;
+            }
+
+
+            var studentResult = await _classService.GetClassStudents(id, page, search);
+            if (!studentResult.Success || studentResult.Data == null)
+            {
+                return BadRequest(new ApiResponse<PaginatedResponse<ClassStudentDto>>
+                {
+                    Success = false,
+                    Message = studentResult.ErrorMessage
+                });
+            }
+
+            return Ok(new ApiResponse<PaginatedResponse<ClassStudentDto>>
+            {
+                Success = true,
+                Data = studentResult.Data
+            });
+        }
+
         [AllowAnonymous]
         [HttpGet("assist/{attendanceToken}")]
-        public async Task<ActionResult<ApiResponse<AssistStatusDto>>> GetAssistStatus([FromRoute]string attendanceToken)
+        public async Task<ActionResult<ApiResponse<AssistStatusDto>>> GetAssistStatus([FromRoute] string attendanceToken)
         {
-            if(attendanceToken.IsNullOrEmpty())
+            if (attendanceToken.IsNullOrEmpty())
             {
                 return BadRequest(new ApiResponse<string>
                 {
@@ -123,7 +191,7 @@ namespace redil_backend.Controllers
             }
 
             var classExists = await _classService.ClassExists(attendanceToken);
-            if(!classExists)
+            if (!classExists)
             {
                 return NotFound(new ApiResponse<string>
                 {
@@ -132,7 +200,7 @@ namespace redil_backend.Controllers
                 });
             }
             var assistStatusResult = await _classService.GetAssistStatus(attendanceToken);
-            if(!assistStatusResult.Success || assistStatusResult.Data == null)
+            if (!assistStatusResult.Success || assistStatusResult.Data == null)
             {
                 return BadRequest(new ApiResponse<AssistStatusDto>
                 {
@@ -148,9 +216,9 @@ namespace redil_backend.Controllers
         }
 
         [HttpPut("assist/{id}")]
-        public async Task<ActionResult<ApiResponse<string>>> PassAssist([FromRoute]int id)
+        public async Task<ActionResult<ApiResponse<string>>> PassAssist([FromRoute] int id)
         {
-            if(id == 0)
+            if (id == 0)
             {
                 return BadRequest(new ApiResponse<string>
                 {
@@ -160,7 +228,7 @@ namespace redil_backend.Controllers
             }
 
             var classExists = await _classService.ClassExists(id);
-            if(!classExists)
+            if (!classExists)
             {
                 return NotFound(new ApiResponse<string>
                 {
@@ -169,8 +237,17 @@ namespace redil_backend.Controllers
                 });
             }
 
+            if (!await CanAccessClass(await _classService.GetClassRedilId(id)))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<string>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para acceder a esta clase."
+                });
+            }
+
             var assistResult = await _classService.PassAssist(id);
-            if(!assistResult.Success || assistResult.Data == null)
+            if (!assistResult.Success || assistResult.Data == null)
             {
                 return BadRequest(new ApiResponse<string>
                 {
@@ -225,6 +302,15 @@ namespace redil_backend.Controllers
                 });
             }
 
+            if (!await CanAccessClass(await _classService.GetClassRedilId(attendanceToken)))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<string>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para acceder a esta clase."
+                });
+            }
+
             var result = await _classService.RegisterManualAssist(attendanceToken, registerAttendanceDto);
             if (!result.Success)
             {
@@ -244,9 +330,9 @@ namespace redil_backend.Controllers
 
         [AllowAnonymous]
         [HttpPost("assist/register/{attendanceToken}")]
-        public async Task<ActionResult<ApiResponse<string>>> RegisterAssist([FromRoute]string attendanceToken, [FromBody]RegisterAttendanceDto registerAssistDto)
+        public async Task<ActionResult<ApiResponse<string>>> RegisterAssist([FromRoute] string attendanceToken, [FromBody] RegisterAttendanceDto registerAssistDto)
         {
-            if(attendanceToken.IsNullOrEmpty())
+            if (attendanceToken.IsNullOrEmpty())
             {
                 return BadRequest(new ApiResponse<string>
                 {
@@ -254,9 +340,9 @@ namespace redil_backend.Controllers
                     Message = "El token de la clase es invalido."
                 });
             }
-            
+
             var assistTokenExists = await _classService.AssistTokenExists(attendanceToken);
-            if(!assistTokenExists)
+            if (!assistTokenExists)
             {
                 return NotFound(new ApiResponse<string>
                 {
@@ -266,7 +352,7 @@ namespace redil_backend.Controllers
             }
 
             var classExists = await _classService.ClassExists(attendanceToken);
-            if(!classExists)
+            if (!classExists)
             {
                 return NotFound(new ApiResponse<string>
                 {
@@ -276,7 +362,7 @@ namespace redil_backend.Controllers
             }
 
             var validationResult = await _registerAttendanceValidator.ValidateAsync(registerAssistDto);
-            if(!validationResult.IsValid)
+            if (!validationResult.IsValid)
             {
                 return BadRequest(new ApiResponse<string>
                 {
@@ -291,10 +377,10 @@ namespace redil_backend.Controllers
             }
 
             var registerResult = await _classService.RegisterAssist(attendanceToken, registerAssistDto);
-            if(!registerResult.Success || registerResult.Data == null)
+            if (!registerResult.Success || registerResult.Data == null)
             {
 
-                if(registerResult.ErrorMessage != null && registerResult.ErrorMessage.Contains("expirado"))
+                if (registerResult.ErrorMessage != null && registerResult.ErrorMessage.Contains("expirado"))
                 {
                     return Conflict(new ApiResponse<string>
                     {
@@ -318,10 +404,10 @@ namespace redil_backend.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<ActionResult<ApiResponse<ClassDto>>> RegisterClass([FromBody]RegisterClassDto registerClassDto)
+        public async Task<ActionResult<ApiResponse<ClassDto>>> RegisterClass([FromBody] RegisterClassDto registerClassDto)
         {
             var validationResult = await _registerClassValidator.ValidateAsync(registerClassDto);
-            if(!validationResult.IsValid)
+            if (!validationResult.IsValid)
             {
                 return BadRequest(new ApiResponse<ClassDto>
                 {
@@ -336,7 +422,7 @@ namespace redil_backend.Controllers
             }
 
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
-            if(!redilId.HasValue)
+            if (!redilId.HasValue)
             {
                 return Unauthorized(new ApiResponse<ClassDto>
                 {
@@ -346,7 +432,7 @@ namespace redil_backend.Controllers
             }
             var teacherId = User.GetUserId();
             var registerResult = await _classService.RegisterClass(registerClassDto, redilId.Value, teacherId);
-            if(!registerResult.Success || registerResult.Data == null)
+            if (!registerResult.Success || registerResult.Data == null)
             {
                 return BadRequest(new ApiResponse<ClassDto>
                 {
@@ -361,6 +447,23 @@ namespace redil_backend.Controllers
                 Data = registerResult.Data,
                 Message = "Clase creada con exito."
             });
+        }
+
+        // Admin puede acceder a cualquier clase; el resto solo a las de su redil
+        private async Task<bool> CanAccessClass(int? classRedilId)
+        {
+            if (classRedilId == null)
+            {
+                return false;
+            }
+
+            if (User.IsInRole(nameof(UserRole.Admin)))
+            {
+                return true;
+            }
+
+            var userRedilId = await _currentUserService.GetUserRedilId(User.GetUserId());
+            return userRedilId == classRedilId;
         }
     }
 }

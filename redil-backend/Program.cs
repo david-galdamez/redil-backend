@@ -128,6 +128,7 @@ builder.Services.AddCors(options =>
             "https://comu-redil-api-development.up.railway.app", 
             "https://redil-dev.comu-app.com", 
             "https://redil-web-app.netlify.app",
+            "https://develop.comu-redil-web-app.pages.dev",
             "https://redil.comu-app.com")
               .AllowAnyHeader()
               .AllowAnyMethod()

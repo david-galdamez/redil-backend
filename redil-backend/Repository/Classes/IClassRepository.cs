@@ -12,6 +12,8 @@ namespace redil_backend.Repository.Classes
         Task Update(T classes);
         Task<T?> GetById(int classId);
         Task<T?> GetByAttendanceToken(string attendanceToken);
+        Task<int?> GetRedilId(int classId);
+        Task<int?> GetRedilId(string attendanceToken);
         Task Save();
     }
 }
