@@ -113,7 +113,7 @@ namespace redil_backend.Repository.ClassDetails
         private sealed record StatsRow(
             int StudentId, string StudentName, string GroupName,
             int RedilId, string RedilName, int NumCourse, bool IsServer,
-            DateTime ClassDate, bool Attendance);
+            bool Attendance);
 
         private async Task<List<StatsRow>> FetchStatsRows(
             int? redilId, DateTime fromDate, DateTime toDate, int? groupId, string? search)
@@ -163,7 +163,6 @@ namespace redil_backend.Repository.ClassDetails
                     cd.Class.Redil.Name,
                     cd.Class.Redil.NumCourse,
                     cd.Student.IsServer,
-                    cd.Class.ClassDate,
                     cd.Attendance))
                 .ToListAsync();
         }
@@ -172,6 +171,9 @@ namespace redil_backend.Repository.ClassDetails
         {
             return rows
                 .GroupBy(r => r.StudentId)
+                // Fixed order so students are not repeated or skipped between pages
+                .OrderBy(g => g.First().StudentName)
+                .ThenBy(g => g.Key)
                 .Select(g =>
                 {
                     var first = g.First();
@@ -182,10 +184,10 @@ namespace redil_backend.Repository.ClassDetails
                         .OrderBy(rg => rg.First().NumCourse)
                         .Select(rg => rg.First().RedilName)
                         .ToList();
-                    // (date, redilId) para no contar doble si hubiera sesiones el mismo día en distintos rediles
-                    var total = g.Select(r => (r.ClassDate.Date, r.RedilId)).Distinct().Count();
+                    // One row per class: two classes on the same day count as two
+                    var total = g.Count();
                     var attended = g.Count(r => r.Attendance);
-                    var pct = total == 0 ? 0f : MathF.Round((float)attended / total * 100, 1);
+                    var pct = MathF.Round((float)attended / total * 100, 1);
                     return new RedilClassStatDto(first.StudentName, first.GroupName, rediles, first.IsServer, pct);
                 })
                 .ToList();
