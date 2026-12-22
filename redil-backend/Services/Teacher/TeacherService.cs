@@ -5,6 +5,7 @@ using redil_backend.Dtos.Teacher;
 using redil_backend.Mappers;
 using redil_backend.Models;
 using redil_backend.Repository.Auth;
+using redil_backend.Repository.Redil;
 
 namespace redil_backend.Services.Teacher
 {
@@ -13,11 +14,16 @@ namespace redil_backend.Services.Teacher
 
         private IAuthRepository<User> _authRepository;
         private IPasswordHasher<User> _passwordHasher;
+        private IRedilRepository<Redile> _redilRepository;
 
-        public TeacherService(IAuthRepository<User> autoRepository, IPasswordHasher<User> passwordHasher)
+        public TeacherService(
+            IAuthRepository<User> autoRepository,
+            IPasswordHasher<User> passwordHasher,
+            IRedilRepository<Redile> redilRepository)
         {
             _authRepository = autoRepository;
             _passwordHasher = passwordHasher;
+            _redilRepository = redilRepository;
         }
 
         public async Task<ServiceResult<TeacherDto>> GetTeacher(int id)
@@ -53,6 +59,11 @@ namespace redil_backend.Services.Teacher
 
         public async Task<ServiceResult<TeacherDto>> RegisterTeacher(RegisterTeacherDto registerTeacherDto)
         {
+            if (!await _redilRepository.DoesRedilExists(registerTeacherDto.RedilId))
+            {
+                return ServiceResult<TeacherDto>.Fail("El redil no existe.");
+            }
+
             var teacher = registerTeacherDto.ToTeacherModel(UserRole.Maestro);
 
             var hashedPassword = _passwordHasher.HashPassword(teacher, registerTeacherDto.Password);
@@ -81,6 +92,16 @@ namespace redil_backend.Services.Teacher
             if(teacher == null)
             {
                 return ServiceResult<TeacherDto>.Fail("Maestro no existe.");
+            }
+
+            if (await _authRepository.IsEmailTaken(updateTeacherDto.Email, id))
+            {
+                return ServiceResult<TeacherDto>.Fail("Correo electrónico ya registrado.");
+            }
+
+            if (updateTeacherDto.RedilId.HasValue && !await _redilRepository.DoesRedilExists(updateTeacherDto.RedilId.Value))
+            {
+                return ServiceResult<TeacherDto>.Fail("El redil no existe.");
             }
 
             teacher.Name = updateTeacherDto.Name;
