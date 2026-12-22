@@ -98,6 +98,9 @@ namespace redil_backend.Repository.Auth
         public async Task<bool> TeacherExists(int teacherId) =>
             await _context.Users.AnyAsync(u => u.Id == teacherId);
 
+        public async Task<bool> IsEmailTaken(string email, int excludedUserId) =>
+            await _context.Users.AnyAsync(u => u.Email.Equals(email) && u.Id != excludedUserId);
+
         public async Task Update(User entity)
         {
             _context.Users.Attach(entity);
