@@ -86,7 +86,7 @@ namespace redil_backend.Services.Students
             var relation = await _studentRedilRepository.GetRelation(student.Id, redilId.Value);
             if(relation != null)
             {
-                // Se conserva JoinedAt: las estadísticas ocultan las clases anteriores a esa fecha
+                // JoinedAt keeps the date of the first enrollment
                 relation.Active = true;
                 await _studentRedilRepository.Update(relation);
             }
