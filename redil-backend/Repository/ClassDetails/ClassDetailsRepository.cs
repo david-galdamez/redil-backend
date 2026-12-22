@@ -22,12 +22,6 @@ namespace redil_backend.Repository.ClassDetails
         public async Task<ClassDetail?> GetClassDetail(int classId, int studentId) =>
             await _context.ClassDetails.FirstOrDefaultAsync(cd => cd.StudentId == studentId && cd.ClassId == classId);
 
-        public async Task<IEnumerable<string>> GetPhonesByClassId(int classId) =>
-            await _context.ClassDetails
-                .Where(cd => cd.ClassId == classId)
-                .Select(cd => cd.Student.Phone ?? "")
-                .ToListAsync();
-
         public async Task<HashSet<int>> GetStudentIdsByClassId(int classId)
         {
             var studentIds = await _context.ClassDetails

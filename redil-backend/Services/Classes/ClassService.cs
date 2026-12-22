@@ -80,9 +80,7 @@ namespace redil_backend.Services.Classes
                 return ServiceResult<AssistStatusDto>.Fail("Redil no encontrado.");
             }
 
-            var phones = await _classDetailsRepository.GetPhonesByClassId(classModel.Id);
-
-            var assistStatus = new AssistStatusDto(redil.Name, classModel.ClassDescription, classModel.ClassDate, phones);
+            var assistStatus = new AssistStatusDto(redil.Name, classModel.ClassDescription, classModel.ClassDate);
             return ServiceResult<AssistStatusDto>.Ok(assistStatus);
         }
 

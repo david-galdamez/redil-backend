@@ -12,7 +12,6 @@ namespace redil_backend.Repository.ClassDetails
 
         Task<PaginatedResponse<ClassStudentDto>> GetStudentsByClassId(int classId, int page, string search);
         Task<HashSet<int>> GetStudentIdsByClassId(int classId);
-        Task<IEnumerable<string>> GetPhonesByClassId(int classId);
         Task Update(T classDetails);
         Task Add(T classDetails);
         Task Save();
