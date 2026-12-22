@@ -60,7 +60,7 @@ Everything is stored in UTC (`timestamp with time zone`). Use `DateTime.UtcNow`,
 ## Enrollment rules
 
 - A student is active in one redil only: the last one they enrolled in. `RegisterStudent` deactivates every other enrollment.
-- Re-enrolling keeps the original `JoinedAt`. Statistics only count classes with `JoinedAt <= ClassDate`, so changing it hides past attendance.
+- Re-enrolling keeps the original `JoinedAt`.
 - Phone numbers are trimmed before saving, because lookups are trimmed too.
 
 ## Attendance rules
@@ -68,6 +68,7 @@ Everything is stored in UTC (`timestamp with time zone`). Use `DateTime.UtcNow`,
 - `ClassDetail` rows are created in `PassAssist`, when attendance starts, not when the class is created.
 - A class gets a single token. `PassAssist` returns it while it is valid and fails once it has expired: expired attendance is never reopened.
 - Only students enrolled when attendance starts can check in. This is an agreed rule, not a bug.
+- Statistics count every `ClassDetail`, whatever the student's `JoinedAt`: someone may enroll after the class time but before attendance starts.
 - A student already marked present cannot check in again through the link. The teacher can correct attendance manually, even after the link expires.
 
 ## Branches

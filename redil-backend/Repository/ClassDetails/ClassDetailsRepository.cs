@@ -127,25 +127,10 @@ namespace redil_backend.Repository.ClassDetails
             var query = _context.ClassDetails
                 .Where(cd => cd.Class.ClassDate >= fromUtc && cd.Class.ClassDate <= toUtc);
 
+            // Every record counts: they are only created for students enrolled when attendance starts,
+            // so JoinedAt is not compared with the class date
             if (redilId.HasValue)
-            {
-                // Con filtro de redil: asistencia de ese redil específico
-                // en el periodo en que el estudiante estuvo inscrito en él
-                query = query.Where(cd =>
-                    cd.Class.RedilId == redilId.Value &&
-                    cd.Student.StudentRedils.Any(sr =>
-                        sr.RedilId == redilId.Value &&
-                        sr.JoinedAt <= cd.Class.ClassDate));
-            }
-            else
-            {
-                // Sin filtro: todos los rediles en que estuvo el estudiante durante el periodo
-                // Se valida que estuviera inscrito en ese redil al momento de la clase
-                query = query.Where(cd =>
-                    cd.Student.StudentRedils.Any(sr =>
-                        sr.RedilId == cd.Class.RedilId &&
-                        sr.JoinedAt <= cd.Class.ClassDate));
-            }
+                query = query.Where(cd => cd.Class.RedilId == redilId.Value);
 
             if (groupId.HasValue)
                 query = query.Where(cd => cd.Student.GroupId == groupId.Value);
