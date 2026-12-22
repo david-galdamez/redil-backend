@@ -58,7 +58,7 @@ namespace redil_backend.Mappers
             return new Student
             {
                 Name = registerStudentDto.Name,
-                Phone = registerStudentDto.Phone,
+                Phone = registerStudentDto.Phone.Trim(),
                 Email = registerStudentDto.Email,
                 GroupId = registerStudentDto.GroupId,
                 IsServer = registerStudentDto.IsServer,
