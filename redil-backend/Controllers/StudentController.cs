@@ -17,10 +17,13 @@ namespace redil_backend.Controllers
     {
         private IStudentService<ServiceResult<int>, RegisterStudentDto> _studentService;
         private IValidator<RegisterStudentDto> _registerStudentValidator;
+        private CurrentUserService _currentUserService;
         public StudentController(
             IStudentService<ServiceResult<int>, RegisterStudentDto> studentService,
-            IValidator<RegisterStudentDto> registerStudentValidator)
+            IValidator<RegisterStudentDto> registerStudentValidator,
+            CurrentUserService currentUserService)
         {
+            _currentUserService = currentUserService;
             _registerStudentValidator = registerStudentValidator;
             _studentService = studentService;
         }
@@ -35,6 +38,15 @@ namespace redil_backend.Controllers
                 {
                     Success = false,
                     Message = "Id no proporcionado."
+                });
+            }
+
+            if (!await _currentUserService.CanAccessRedil(User, id))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<PaginatedResponse<StudentListDto>>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para ver los estudiantes de este redil."
                 });
             }
 
