@@ -269,7 +269,7 @@ namespace redil_backend.Controllers
                 groupName,
                 classStatsRequest.Search);
 
-            var bytes = await _classService.GetRedilStatsPdfExport(classStatsRequest.RedilId, classStatsRequest, filters);
+            var bytes = await _classService.GetRedilStatsPdfExport(redilId.Value, classStatsRequest, filters);
 
             return File(bytes, "application/pdf", "estadisticas.pdf");
         }
