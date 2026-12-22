@@ -46,7 +46,7 @@ namespace redil_backend.Controllers
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
             if (redilId == null)
             {
-                return Unauthorized(new ApiResponse<PaginatedResponse<ClassListDto>>
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<PaginatedResponse<ClassListDto>>
                 {
                     Success = false,
                     Message = "No tienes permiso para ver las clases."
@@ -424,7 +424,7 @@ namespace redil_backend.Controllers
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
             if (!redilId.HasValue)
             {
-                return Unauthorized(new ApiResponse<ClassDto>
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<ClassDto>
                 {
                     Success = false,
                     Message = "No tienes permiso para registrar una clase."
