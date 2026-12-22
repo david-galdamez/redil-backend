@@ -6,12 +6,13 @@ REST API for Redil App: manages the rediles (courses) of a Catholic community, t
 
 ## Stack
 
-.NET 8, EF Core 8 with Npgsql (PostgreSQL), FluentValidation, JWT Bearer, ClosedXML (Excel), QuestPDF (PDF). The project lives in `redil-backend/`. There are no automated tests or CI.
+.NET 8, EF Core 8 with Npgsql (PostgreSQL), FluentValidation, JWT Bearer, ClosedXML (Excel), QuestPDF (PDF). The project lives in `redil-backend/`. Tests live in `redil-backend.Tests/` (xUnit).
 
 ## Commands
 
 ```bash
-dotnet build redil-backend/redil-backend.csproj
+dotnet build comu-redil-api.sln
+dotnet test comu-redil-api.sln
 dotnet run --project redil-backend --launch-profile http   # http://localhost:5270/swagger
 dotnet ef migrations add NameInPascalCase --project redil-backend
 dotnet ef database update --project redil-backend
@@ -53,6 +54,14 @@ Register every new service, repository or validator in `Program.cs`. Interfaces 
 - Anonymous endpoints must not expose other students' data.
 - Login allows 5 failed attempts per email and IP every 15 minutes, then returns 429 (`LoginAttemptLimiter`). The IP comes from `X-Real-IP`, set by Railway.
 - `POST api/auth/register_admin` is protected by `[ApiKey]`: the `api-key` header must match `Admin:ApiKey`. If that setting is missing, the endpoint rejects every request.
+
+## Tests
+
+- They run the real API over HTTP (`ApiFixture`), so routes, permissions, validation and queries are covered together.
+- Locally the database is in memory. It does not enforce unique indexes or check that queries translate to SQL. CI (`.github/workflows/ci.yml`) sets `TEST_POSTGRES` and runs the same tests on PostgreSQL with the real migrations.
+- They never use the connection string in `user-secrets`.
+- Each test class has its own database, shared by its tests: create your own data with `ApiFixture` and do not count on empty tables.
+- Every fix or new rule needs a test that fails without it.
 
 ## Dates
 

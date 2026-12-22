@@ -1,8 +1,10 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "redil-backend", "redil-backend\redil-backend.csproj", "{8B7B04A3-F57C-56D0-D33A-0A29D6DC161A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "redil-backend.Tests", "redil-backend.Tests\redil-backend.Tests.csproj", "{FB2ED242-773E-4472-9BD6-4ACCA867EBEE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -14,6 +16,10 @@ Global
 		{8B7B04A3-F57C-56D0-D33A-0A29D6DC161A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8B7B04A3-F57C-56D0-D33A-0A29D6DC161A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8B7B04A3-F57C-56D0-D33A-0A29D6DC161A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FB2ED242-773E-4472-9BD6-4ACCA867EBEE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FB2ED242-773E-4472-9BD6-4ACCA867EBEE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FB2ED242-773E-4472-9BD6-4ACCA867EBEE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FB2ED242-773E-4472-9BD6-4ACCA867EBEE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

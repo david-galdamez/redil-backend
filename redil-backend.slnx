@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="redil-backend/redil-backend.csproj" />
+  <Project Path="redil-backend.Tests/redil-backend.Tests.csproj" />
 </Solution>
