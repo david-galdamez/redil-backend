@@ -51,6 +51,7 @@ Register every new service, repository or validator in `Program.cs`. Interfaces 
 - Get the redil with `CurrentUserService.GetUserRedilId(User.GetUserId())`, not from the `redil_id` claim or the request body: the claim may be stale and the body can be forged.
 - Return 403 for missing permission and 401 only for a missing or invalid session. The web signs the user out on a 401.
 - Anonymous endpoints must not expose other students' data.
+- Login allows 5 failed attempts per email and IP every 15 minutes, then returns 429 (`LoginAttemptLimiter`). The IP comes from `X-Real-IP`, set by Railway.
 - `POST api/auth/register_admin` is protected by `[ApiKey]`: the `api-key` header must match `Admin:ApiKey`. If that setting is missing, the endpoint rejects every request.
 
 ## Dates
