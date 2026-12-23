@@ -23,6 +23,11 @@ namespace redil_backend.Services.Groups
 
         public async Task<ServiceResult<int>> AddGroup(RegisterGroupDto registerGroupDto)
         {
+            if (await _groupRepository.GroupNameExists(registerGroupDto.Name))
+            {
+                return ServiceResult<int>.Fail("Ya existe un grupo con ese nombre.");
+            }
+
             var group = registerGroupDto.ToGroupModel();
 
             await _groupRepository.Add(group);

@@ -21,13 +21,15 @@ namespace redil_backend.Controllers
         private IValidator<UserProfileUpdateDto> _updateUserValidator;
         private IValidator<AuthRegisterDto> _registerValidator;
         private IValidator<UserPasswordChangeDto> _updatePasswordValidator;
+        private readonly LoginAttemptLimiter _loginAttemptLimiter;
 
         public AuthController(
             IAuthService<ServiceResult<UserDto>, AuthRegisterDto, AuthLoginDto> authService,
             IValidator<AuthLoginDto> loginValidator,
             IValidator<UserPasswordChangeDto> updatePasswordValidator,
             IValidator<UserProfileUpdateDto> updateUserValidator,
-            IValidator<AuthRegisterDto> registerValidator
+            IValidator<AuthRegisterDto> registerValidator,
+            LoginAttemptLimiter loginAttemptLimiter
             )
         {
             _authService = authService;
@@ -35,6 +37,7 @@ namespace redil_backend.Controllers
             _updatePasswordValidator = updatePasswordValidator;
             _loginValidator = loginValidator;
             _registerValidator = registerValidator;
+            _loginAttemptLimiter = loginAttemptLimiter;
         }
 
         [AllowAnonymous]
@@ -56,6 +59,16 @@ namespace redil_backend.Controllers
                 });
             }
 
+            var ip = GetClientIp();
+            if (!_loginAttemptLimiter.TryStart(authLoginDto.Email, ip))
+            {
+                return StatusCode(StatusCodes.Status429TooManyRequests, new ApiResponse<LoginResponseDto>
+                {
+                    Success = false,
+                    Message = "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo."
+                });
+            }
+
             var loginResult = await _authService.Login(authLoginDto);
             if (!loginResult.Success || loginResult.Data == null)
             {
@@ -66,12 +79,23 @@ namespace redil_backend.Controllers
                 });
             }
 
+            _loginAttemptLimiter.Reset(authLoginDto.Email, ip);
+
             return Ok(new ApiResponse<LoginResponseDto>
             {
                 Success = true,
                 Data = new LoginResponseDto(loginResult.Data.accessToken),
                 Message = "Login exitoso.",
             });
+        }
+
+        // Railway's proxy sets X-Real-IP; without it (local runs) the connection address is used
+        private string GetClientIp()
+        {
+            var realIp = Request.Headers["X-Real-IP"].ToString();
+            return string.IsNullOrWhiteSpace(realIp)
+                ? HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+                : realIp;
         }
 
         [ApiKey]

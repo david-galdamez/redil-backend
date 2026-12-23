@@ -24,5 +24,8 @@ namespace redil_backend.Repository.Groups
 
         public async Task<bool> ValidateGroup(int id) =>
             await _context.Groups.AnyAsync(g => g.Id == id);
+
+        public async Task<bool> GroupNameExists(string name) =>
+            await _context.Groups.AnyAsync(g => g.Name.Equals(name));
     }
 }

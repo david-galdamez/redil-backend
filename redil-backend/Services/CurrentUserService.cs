@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using redil_backend.Domain.Enums;
 using redil_backend.Models;
 
 namespace redil_backend.Services
@@ -18,6 +20,16 @@ namespace redil_backend.Services
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == userId);
             return user?.RedilId;
+        }
+
+        public async Task<bool> CanAccessRedil(ClaimsPrincipal user, int redilId)
+        {
+            if (user.IsInRole(nameof(UserRole.Admin)))
+            {
+                return true;
+            }
+
+            return await GetUserRedilId(user.GetUserId()) == redilId;
         }
     }
 }

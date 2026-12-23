@@ -424,6 +424,15 @@ namespace redil_backend.Controllers
         [HttpPost("{id}/finish-course")]
         public async Task<ActionResult<ApiResponse<bool>>> FinishCourse([FromRoute] int id)
         {
+            if (!await _currentUserService.CanAccessRedil(User, id))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<bool>
+                {
+                    Success = false,
+                    Message = "No tienes permiso para terminar el curso de este redil."
+                });
+            }
+
             var result = await _studentService.FinishCourse(id);
             if (!result.Success)
             {

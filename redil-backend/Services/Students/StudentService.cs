@@ -79,32 +79,27 @@ namespace redil_backend.Services.Students
             student.UpdatedAt = DateTime.UtcNow;
 
             await _studentsRepository.Update(student);
-            await _studentsRepository.Save();
+
+            // Un estudiante solo puede estar activo en el último redil en que se inscribió
+            await _studentRedilRepository.DeactivateOtherRelations(student.Id, redilId.Value);
 
             var relation = await _studentRedilRepository.GetRelation(student.Id, redilId.Value);
             if(relation != null)
             {
+                // JoinedAt keeps the date of the first enrollment
                 relation.Active = true;
-                relation.JoinedAt = DateTime.UtcNow;
-
                 await _studentRedilRepository.Update(relation);
-                await _studentRedilRepository.Save();
-
-                return ServiceResult<int>.Ok(student.Id);
+            }
+            else
+            {
+                await _studentRedilRepository.Add(new StudentRedil
+                {
+                    StudentId = student.Id,
+                    RedilId = redilId.Value
+                });
             }
 
-            var activeRelation = await _studentRedilRepository.GetActiveRelation(student.Id);
-            if (activeRelation != null)
-            {
-                activeRelation.Active = false;
-                await _studentRedilRepository.Update(activeRelation);
-            }
-
-            await _studentRedilRepository.Add(new StudentRedil
-            {
-                StudentId = student.Id,
-                RedilId = redilId.Value
-            });
+            // Se guarda todo junto para que el estudiante no quede sin redil activo si algo falla
             await _studentRedilRepository.Save();
 
             return ServiceResult<int>.Ok(student.Id);

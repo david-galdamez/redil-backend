@@ -83,6 +83,9 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 // Jwt
 builder.Services.AddSingleton<TokenProvider>();
 
+// Login attempts
+builder.Services.AddSingleton<LoginAttemptLimiter>();
+
 // Current User
 builder.Services.AddScoped<CurrentUserService>();
 

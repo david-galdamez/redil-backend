@@ -135,7 +135,7 @@ namespace redil_backend.Controllers
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
             if(!redilId.HasValue)
             {
-                return Unauthorized(new ApiResponse<PaginatedResponse<RedilClassStatDto>>
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<PaginatedResponse<RedilClassStatDto>>
                 {
                     Success = false,
                     Message = "No tienes permiso para ver las estadisticas de la clase."
@@ -194,7 +194,7 @@ namespace redil_backend.Controllers
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
             if (!redilId.HasValue)
             {
-                return Unauthorized(new ApiResponse<object>
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<object>
                 {
                     Success = false,
                     Message = "No tienes permiso para exportar estas estadisticas."
@@ -237,7 +237,7 @@ namespace redil_backend.Controllers
             var redilId = await _currentUserService.GetUserRedilId(User.GetUserId());
             if (!redilId.HasValue)
             {
-                return Unauthorized(new ApiResponse<object>
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse<object>
                 {
                     Success = false,
                     Message = "No tienes permiso para exportar estas estadisticas."
@@ -269,7 +269,7 @@ namespace redil_backend.Controllers
                 groupName,
                 classStatsRequest.Search);
 
-            var bytes = await _classService.GetRedilStatsPdfExport(classStatsRequest.RedilId, classStatsRequest, filters);
+            var bytes = await _classService.GetRedilStatsPdfExport(redilId.Value, classStatsRequest, filters);
 
             return File(bytes, "application/pdf", "estadisticas.pdf");
         }

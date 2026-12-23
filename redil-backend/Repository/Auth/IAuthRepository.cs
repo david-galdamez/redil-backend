@@ -14,6 +14,7 @@ namespace redil_backend.Repository.Auth
         Task<UserDetailsDto?> GetUserDetailsById(int id);
         Task<bool> TeacherExists(string email);
         Task<bool> TeacherExists(int teacherId);
+        Task<bool> IsEmailTaken(string email, int excludedUserId);
         Task Add(TEntity entity);
         Task Update(TEntity entity);
         Task Save();

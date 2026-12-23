@@ -80,9 +80,7 @@ namespace redil_backend.Services.Classes
                 return ServiceResult<AssistStatusDto>.Fail("Redil no encontrado.");
             }
 
-            var phones = await _classDetailsRepository.GetPhonesByClassId(classModel.Id);
-
-            var assistStatus = new AssistStatusDto(redil.Name, classModel.ClassDescription, classModel.ClassDate, phones);
+            var assistStatus = new AssistStatusDto(redil.Name, classModel.ClassDescription, classModel.ClassDate);
             return ServiceResult<AssistStatusDto>.Ok(assistStatus);
         }
 
@@ -177,10 +175,12 @@ namespace redil_backend.Services.Classes
                 return ServiceResult<string>.Fail("Clase no encontrada.");
             }
 
-            // Si se intenta generar otro token, se reutiliza el token existente si no ha expirado
-            if (classModel.AttendanceToken != null && classModel.ExpiresAt > DateTime.UtcNow)
+            // Una clase solo tiene un token: se reutiliza mientras esté vigente y no se reabre al expirar
+            if (classModel.AttendanceToken != null)
             {
-                return ServiceResult<string>.Ok(classModel.AttendanceToken);
+                return classModel.ExpiresAt > DateTime.UtcNow
+                    ? ServiceResult<string>.Ok(classModel.AttendanceToken)
+                    : ServiceResult<string>.Fail("La asistencia de esta clase ya expiró y no se puede reabrir. Puedes corregirla de forma manual.");
             }
 
             // Se registran como ausentes los alumnos activos del redil que aún no tienen registro en la clase.
